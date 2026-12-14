@@ -25,7 +25,7 @@ A full-stack expense splitter that reduces group debts to fewer payments.
 ## Screenshots
 | Dashboard | Group | Balances |
 |---|---|---|
-| ![Dashboard](docs/dashboard.png) | ![Group](docs/group.png) | ![Balances](docs/balances.png) |
+| ![Dashboard]| ![Group] | ![Balances] |
 
 ## How Debt Simplification Works
 1. Calculate each member's net balance.
