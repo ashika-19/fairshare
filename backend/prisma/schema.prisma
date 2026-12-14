@@ -1,0 +1,150 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum GroupType {
+  TRIP
+  FLAT
+  FRIENDS
+}
+
+enum SplitType {
+  EQUAL
+  EXACT
+  PERCENTAGE
+  SHARES
+}
+
+enum Category {
+  FOOD
+  TRAVEL
+  STAY
+  RENT
+  UTILITIES
+  SHOPPING
+  ENTERTAINMENT
+  OTHER
+}
+
+enum PaymentMethod {
+  UPI
+  CASH
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String   @db.VarChar(60)
+  email        String   @unique @db.VarChar(191)
+  passwordHash String
+  upiId        String?  @db.VarChar(100)
+  createdAt    DateTime @default(now())
+
+  memberships         GroupMember[]
+  createdGroups       Group[]        @relation("GroupCreator")
+  paidExpenses        Expense[]      @relation("ExpensePayer")
+  createdExpenses     Expense[]      @relation("ExpenseCreator")
+  splits              ExpenseSplit[]
+  sentSettlements     Settlement[]   @relation("SettlementFrom")
+  receivedSettlements Settlement[]   @relation("SettlementTo")
+  activities          Activity[]
+}
+
+model Group {
+  id          Int       @id @default(autoincrement())
+  name        String    @db.VarChar(60)
+  type        GroupType @default(FRIENDS)
+  joinCode    String    @unique @db.VarChar(6)
+  createdById Int
+  createdAt   DateTime  @default(now())
+
+  createdBy   User          @relation("GroupCreator", fields: [createdById], references: [id])
+  members     GroupMember[]
+  expenses    Expense[]
+  settlements Settlement[]
+  activities  Activity[]
+    budgetPaise Int?
+}
+
+model GroupMember {
+  groupId  Int
+  userId   Int
+  joinedAt DateTime @default(now())
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, userId])
+  @@index([userId])
+}
+
+model Expense {
+  id          Int       @id @default(autoincrement())
+  groupId     Int
+  description String    @db.VarChar(120)
+  amountPaise Int
+  category    Category  @default(OTHER)
+  splitType   SplitType @default(EQUAL)
+  paidById    Int
+  createdById Int
+  date        DateTime  @default(now())
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  group     Group          @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  paidBy    User           @relation("ExpensePayer", fields: [paidById], references: [id])
+  createdBy User           @relation("ExpenseCreator", fields: [createdById], references: [id])
+  splits    ExpenseSplit[]
+
+  @@index([groupId, date])
+  @@index([paidById])
+}
+
+model ExpenseSplit {
+  id         Int  @id @default(autoincrement())
+  expenseId  Int
+  userId     Int
+  sharePaise Int
+  // EXACT: paise, PERCENTAGE: basis points (33.33% = 3333), SHARES: share count, EQUAL: null
+  inputValue Int?
+
+  expense Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@unique([expenseId, userId])
+  @@index([userId])
+}
+
+model Settlement {
+  id          Int           @id @default(autoincrement())
+  groupId     Int
+  fromUserId  Int
+  toUserId    Int
+  amountPaise Int
+  method      PaymentMethod @default(UPI)
+  createdAt   DateTime      @default(now())
+    confirmed Boolean @default(true)
+  group    Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  fromUser User  @relation("SettlementFrom", fields: [fromUserId], references: [id])
+  toUser   User  @relation("SettlementTo", fields: [toUserId], references: [id])
+
+  @@index([groupId])
+}
+
+model Activity {
+  id        Int      @id @default(autoincrement())
+  groupId   Int
+  userId    Int
+  action    String   @db.VarChar(40)
+  message   String   @db.VarChar(255)
+  createdAt DateTime @default(now())
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@index([groupId, createdAt])
+}
